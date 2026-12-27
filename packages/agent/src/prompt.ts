@@ -41,6 +41,14 @@ export function buildGenieSystemPrompt(ctx: GeniePromptContext): string {
     ctx.state.lastAddedDishName
       ? `- Last selected dish: ${ctx.state.lastAddedDishName} (${ctx.state.lastAddedDishId})`
       : null,
+    ctx.state.lastSuggestedDishes.length > 0
+      ? `- Last recommended dishes (call add_to_cart with the exact dishId directly — do NOT re-search!):\n${ctx.state.lastSuggestedDishes
+          .map(
+            (d, idx) =>
+              `  ${idx + 1}. ${d.name} (dishId=${d.id}, ₹${d.price}, restaurant=${d.restaurantName} [${d.restaurantId}])`
+          )
+          .join("\n")}`
+      : null,
     ctx.state.pendingConfirmationId
       ? `- Pending order confirmation: READY (server confirmationId="${ctx.state.pendingConfirmationId}" — DO NOT display this token to the user; pass it ONLY to place_order after the user explicitly confirms), total=₹${ctx.state.pendingOrderTotal ?? "?"}, highValue=${ctx.state.pendingHighValueConfirm}, highValueAlreadyPrompted=${ctx.state.highValueConfirmPrompted}`
       : `- Pending order confirmation: none`,

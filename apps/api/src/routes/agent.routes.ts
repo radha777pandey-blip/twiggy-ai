@@ -184,27 +184,26 @@ export function registerAgentRoutes(
   );
 
   async function loadTurnContext(userId: string, conversationId: string) {
-    const conv = await prisma.agentConversation.findUnique({
-      where: { id: conversationId },
-      include: {
-        messages: {
-          where: { role: { in: ["user", "assistant"] } },
-          orderBy: { createdAt: "asc" },
-          take: 24,
+    const [conv, profile, cart] = await Promise.all([
+      prisma.agentConversation.findUnique({
+        where: { id: conversationId },
+        include: {
+          messages: {
+            where: { role: { in: ["user", "assistant"] } },
+            orderBy: { createdAt: "asc" },
+            take: 24,
+          },
         },
-      },
-    });
+      }),
+      authService.getProfile(userId),
+      cartService.getCart(userId),
+    ]);
     if (!conv) {
       throw new NotFoundError("CONVERSATION_NOT_FOUND", "Conversation not found.");
     }
     if (conv.userId !== userId) {
       throw new ForbiddenError("FORBIDDEN", "You do not own this conversation.");
     }
-
-    const [profile, cart] = await Promise.all([
-      authService.getProfile(userId),
-      cartService.getCart(userId),
-    ]);
 
     const history: GenieChatMessage[] = conv.messages.map((m) => ({
       role: m.role as "user" | "assistant",
@@ -307,16 +306,6 @@ export function registerAgentRoutes(
       const bearerToken = extractBearerToken(request.headers.authorization)!;
       const userId = request.authUser!.id;
       const agent = getAgent();
-      const ctx = await loadTurnContext(userId, request.params.id);
-
-      await prisma.agentMessage.create({
-        data: {
-          conversationId: ctx.conv.id,
-          role: "user",
-          content: message,
-        },
-      });
-
       const reqOrigin = request.headers.origin;
       const allowOrigin =
         reqOrigin &&
@@ -329,6 +318,7 @@ export function registerAgentRoutes(
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
         Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
         ...(allowOrigin
           ? {
               "Access-Control-Allow-Origin": allowOrigin,
@@ -344,7 +334,22 @@ export function registerAgentRoutes(
         }
       };
 
+      // Flush an immediate progress event so the UI reacts in < 200ms instead of staring at a blank spinner
+      sendEvent("status", { type: "status", label: "Loading profile & cart..." });
+
       try {
+        const ctx = await loadTurnContext(userId, request.params.id);
+
+        // Persist user message without blocking Genie tool connection / LLM startup
+        const userMsgPromise = prisma.agentMessage.create({
+          data: {
+            conversationId: ctx.conv.id,
+            role: "user",
+            content: message,
+          },
+        });
+        userMsgPromise.catch(() => {});
+
         for await (const ev of agent.streamTurn({
           mcpUrl: resolveMcpUrl(app, config),
           bearerToken,
@@ -361,6 +366,7 @@ export function registerAgentRoutes(
           currentCartSummary: formatCartSummaryForAgent(ctx.cart),
         })) {
           if (ev.type === "done") {
+            await userMsgPromise;
             const title =
               ctx.conv.title === "New Chat" && ctx.history.length === 0
                 ? message.slice(0, 60)
@@ -393,10 +399,15 @@ export function registerAgentRoutes(
 
           sendEvent(ev.type, ev);
         }
+        await userMsgPromise;
       } catch (err) {
+        const msg =
+          err instanceof AppError
+            ? err.message
+            : "Failed to complete Genie streaming response.";
         sendEvent("error", {
           type: "error",
-          message: "Failed to complete Genie streaming response.",
+          message: msg,
         });
         request.log.error({ err }, "Genie SSE stream error");
       } finally {

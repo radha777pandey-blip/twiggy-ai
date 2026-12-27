@@ -256,6 +256,13 @@ export interface GenieState {
   activeRestaurantId: string | null;
   activeRestaurantName: string | null;
   selectedDishIds: string[];
+  lastSuggestedDishes?: Array<{
+    id: string;
+    name: string;
+    restaurantId: string;
+    restaurantName: string;
+    price: number;
+  }>;
   lastAddedDishId: string | null;
   lastAddedDishName: string | null;
   budgetConstraint: number | null;
@@ -299,6 +306,7 @@ export interface ConversationDetail {
 }
 
 export type GenieStreamEvent =
+  | { type: "status"; label: string }
   | { type: "text-delta"; delta: string }
   | { type: "tool-trace"; trace: ToolExecutionTrace }
   | { type: "state"; state: GenieState }

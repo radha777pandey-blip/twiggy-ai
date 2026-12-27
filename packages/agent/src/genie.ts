@@ -53,6 +53,7 @@ export interface GenieTurnResult {
 }
 
 export type GenieStreamEvent =
+  | { type: "status"; label: string }
   | { type: "text-delta"; delta: string }
   | { type: "tool-trace"; trace: ToolExecutionTrace }
   | { type: "state"; state: GenieState }
@@ -66,6 +67,17 @@ export type GenieStreamEvent =
       latencyMs: number;
     }
   | { type: "error"; message: string };
+
+const TOOL_STATUS_LABELS: Record<string, string> = {
+  search_restaurants: "Searching safe restaurants...",
+  get_menu: "Checking menu & allergens...",
+  add_to_cart: "Updating your cart...",
+  view_cart: "Checking your cart...",
+  preview_order: "Calculating final total & ETA...",
+  place_order: "Placing your confirmed order...",
+  track_order: "Checking live order status...",
+  cancel_order: "Cancelling order...",
+};
 
 export class GenieAgent {
   private readonly google;
@@ -231,6 +243,8 @@ export class GenieAgent {
     );
     const hadPendingHighValueBefore = nextState.pendingHighValueConfirm;
 
+    yield { type: "status", label: "Connecting to MCP tools..." };
+
     const emittedTraces: ToolExecutionTrace[] = [];
     const bridge = await openMcpBridge({
       mcpUrl: input.mcpUrl,
@@ -243,6 +257,8 @@ export class GenieAgent {
     });
 
     try {
+      yield { type: "status", label: "Thinking..." };
+
       const system = buildGenieSystemPrompt({
         userName: input.userProfile.name,
         city: input.userProfile.city,
@@ -270,13 +286,30 @@ export class GenieAgent {
       let fullText = "";
       let flushedTraceCount = 0;
 
-      for await (const chunk of streamResult.textStream) {
+      for await (const part of streamResult.fullStream) {
         while (flushedTraceCount < emittedTraces.length) {
           yield { type: "tool-trace", trace: emittedTraces[flushedTraceCount++]! };
         }
-        if (chunk) {
-          fullText += chunk;
-          yield { type: "text-delta", delta: chunk };
+        if (part.type === "tool-call") {
+          const toolName = (part as { toolName?: string }).toolName ?? "";
+          yield {
+            type: "status",
+            label: TOOL_STATUS_LABELS[toolName] ?? `Running ${toolName}...`,
+          };
+        } else if (part.type === "tool-result" || part.type === "tool-error") {
+          while (flushedTraceCount < emittedTraces.length) {
+            yield { type: "tool-trace", trace: emittedTraces[flushedTraceCount++]! };
+          }
+          yield { type: "status", label: "Preparing reply..." };
+        } else if (part.type === "text-delta") {
+          const delta =
+            (part as { text?: string; textDelta?: string }).text ??
+            (part as { textDelta?: string }).textDelta ??
+            "";
+          if (delta) {
+            fullText += delta;
+            yield { type: "text-delta", delta };
+          }
         }
       }
 

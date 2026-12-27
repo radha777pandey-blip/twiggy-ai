@@ -9,11 +9,22 @@ import {
  * Tracks intent, active restaurant/dishes, constraints, clarification, and the
  * trusted two-stage confirmation gate (normal + high-value > ₹2000).
  */
+export const SuggestedDishSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  restaurantId: z.string(),
+  restaurantName: z.string(),
+  price: z.number().int().nonnegative(),
+});
+
+export type SuggestedDish = z.infer<typeof SuggestedDishSchema>;
+
 export const GenieStateSchema = z.object({
   currentIntent: z.string().nullable().default(null),
   activeRestaurantId: z.string().nullable().default(null),
   activeRestaurantName: z.string().nullable().default(null),
   selectedDishIds: z.array(z.string()).default([]),
+  lastSuggestedDishes: z.array(SuggestedDishSchema).default([]),
   lastAddedDishId: z.string().nullable().default(null),
   lastAddedDishName: z.string().nullable().default(null),
   budgetConstraint: z.number().int().positive().nullable().default(null),

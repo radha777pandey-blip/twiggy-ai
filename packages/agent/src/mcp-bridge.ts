@@ -110,6 +110,12 @@ export interface OpenMcpBridgeOptions {
  * Vercel AI SDK v7, records REAL execution traces, and enforces the trusted
  * confirmation gate before `place_order` can ever hit `/mcp`.
  */
+const TOOLS_CACHE_TTL_MS = 5 * 60 * 1000;
+const toolsCache = new Map<
+  string,
+  { expiresAt: number; tools: Awaited<ReturnType<Client["listTools"]>>["tools"] }
+>();
+
 export async function openMcpBridge(
   options: OpenMcpBridgeOptions
 ): Promise<McpBridgeSession> {
@@ -127,7 +133,21 @@ export async function openMcpBridge(
   });
 
   await client.connect(transport);
-  const { tools: mcpTools } = await client.listTools();
+
+  // Cache only static tool metadata (schemas/descriptions — zero user data).
+  // Every actual tool invocation still hits /mcp with the user's Bearer JWT.
+  const cached = toolsCache.get(options.mcpUrl);
+  let mcpTools: Awaited<ReturnType<Client["listTools"]>>["tools"];
+  if (cached && cached.expiresAt > Date.now()) {
+    mcpTools = cached.tools;
+  } else {
+    const listed = await client.listTools();
+    mcpTools = listed.tools;
+    toolsCache.set(options.mcpUrl, {
+      expiresAt: Date.now() + TOOLS_CACHE_TTL_MS,
+      tools: mcpTools,
+    });
+  }
 
   const traces: ToolExecutionTrace[] = [];
   const state: GenieState = { ...options.state };
@@ -226,9 +246,48 @@ export async function openMcpBridge(
           // Update structured Genie state from real server responses
           if (!isError && payload && typeof payload === "object") {
             const p = payload as Record<string, any>;
+            if (mcpTool.name === "search_restaurants" && Array.isArray(p.restaurants)) {
+              const collected: GenieState["lastSuggestedDishes"] = [];
+              for (const r of p.restaurants) {
+                if (!r?.id || !Array.isArray(r.topDishes)) continue;
+                for (const d of r.topDishes) {
+                  if (collected.length >= 10) break;
+                  if (d?.id && d?.name && typeof d.price === "number") {
+                    collected.push({
+                      id: String(d.id),
+                      name: String(d.name),
+                      restaurantId: String(r.id),
+                      restaurantName: String(r.name ?? r.id),
+                      price: d.price,
+                    });
+                  }
+                }
+                if (collected.length >= 10) break;
+              }
+              if (collected.length > 0) {
+                state.lastSuggestedDishes = collected;
+                state.activeRestaurantId = collected[0]!.restaurantId;
+                state.activeRestaurantName = collected[0]!.restaurantName;
+              }
+            }
             if (mcpTool.name === "get_menu" && p.restaurant?.id) {
               state.activeRestaurantId = p.restaurant.id;
               state.activeRestaurantName = p.restaurant.name ?? null;
+              if (Array.isArray(p.dishes)) {
+                const safeDishes = p.dishes
+                  .filter((d: any) => d?.id && d?.name && d.isSafeForUser !== false && typeof d.price === "number")
+                  .slice(0, 10)
+                  .map((d: any) => ({
+                    id: String(d.id),
+                    name: String(d.name),
+                    restaurantId: String(p.restaurant.id),
+                    restaurantName: String(p.restaurant.name ?? p.restaurant.id),
+                    price: d.price,
+                  }));
+                if (safeDishes.length > 0) {
+                  state.lastSuggestedDishes = safeDishes;
+                }
+              }
             }
             if (mcpTool.name === "add_to_cart") {
               if (p.restaurant?.id) {

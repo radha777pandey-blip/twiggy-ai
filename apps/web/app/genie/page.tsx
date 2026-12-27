@@ -74,6 +74,8 @@ function GenieWorkspace() {
   const [activeState, setActiveState] = useState<GenieState | null>(null);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const [streamStatus, setStreamStatus] = useState<string>("Connecting to Genie...");
+  const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [streamText, setStreamText] = useState("");
   const [streamTraces, setStreamTraces] = useState<ToolExecutionTrace[]>([]);
   const [streamError, setStreamError] = useState<string | null>(null);
@@ -148,6 +150,18 @@ function GenieWorkspace() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, streamText, streamTraces]);
 
+  useEffect(() => {
+    if (!streaming) {
+      setElapsedSec(0);
+      return;
+    }
+    const started = Date.now();
+    const id = window.setInterval(() => {
+      setElapsedSec((Date.now() - started) / 1000);
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [streaming]);
+
   const createConvMutation = useMutation({
     mutationFn: () => api.chat.createConversation(),
     onSuccess: (conv) => {
@@ -219,6 +233,8 @@ function GenieWorkspace() {
     };
     setMessages((prev) => [...prev, optimisticUserMsg]);
     setStreaming(true);
+    setStreamStatus("Connecting to Genie...");
+    setElapsedSec(0);
     setStreamText("");
     setStreamTraces([]);
 
@@ -236,7 +252,9 @@ function GenieWorkspace() {
           // Ignore stale stream events if user switched conversations
           if (activeConvIdRef.current !== convId) return;
 
-          if (event.type === "tool-trace") {
+          if (event.type === "status") {
+            setStreamStatus(event.label);
+          } else if (event.type === "tool-trace") {
             accumulatedTraces.push(event.trace);
             setStreamTraces([...accumulatedTraces]);
             // Keep live cart synchronized after mutating MCP tools
@@ -506,7 +524,12 @@ function GenieWorkspace() {
                   ) : (
                     <span className="inline-flex items-center gap-2 text-ink-muted">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-600" />
-                      Genie is thinking &amp; checking MCP tools...
+                      <span>{streamStatus}</span>
+                      {elapsedSec >= 0.5 && (
+                        <span className="font-mono text-[11px] text-ink-muted/70">
+                          {elapsedSec.toFixed(1)}s
+                        </span>
+                      )}
                     </span>
                   )}
                 </div>
