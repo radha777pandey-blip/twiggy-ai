@@ -84,28 +84,29 @@ export class CartService {
   }
 
   async getCart(userId: string) {
-    const profile = await this.prisma.userProfile.findUnique({
-      where: { userId },
-      include: { defaultAddress: true },
-    });
+    const [profile, cart] = await Promise.all([
+      this.prisma.userProfile.findUnique({
+        where: { userId },
+        include: { defaultAddress: true },
+      }),
+      this.prisma.cart.upsert({
+        where: { userId },
+        create: { userId, version: 1 },
+        update: {},
+        include: {
+          restaurant: true,
+          items: {
+            include: {
+              dish: { include: { allergens: true } },
+            },
+            orderBy: { createdAt: "asc" },
+          },
+        },
+      }),
+    ]);
     if (!profile) {
       throw new NotFoundError("PROFILE_NOT_FOUND", "User profile not found.");
     }
-
-    const cart = await this.prisma.cart.upsert({
-      where: { userId },
-      create: { userId, version: 1 },
-      update: {},
-      include: {
-        restaurant: true,
-        items: {
-          include: {
-            dish: { include: { allergens: true } },
-          },
-          orderBy: { createdAt: "asc" },
-        },
-      },
-    });
 
     if (!cart.restaurant || cart.items.length === 0) {
       return {
@@ -185,56 +186,29 @@ export class CartService {
   ) {
     const input = AddToCartInputSchema.parse(rawInput);
     const now = this.clock();
+    const isRemoval =
+      input.action === "remove" || (input.action === "set" && input.quantity === 0);
 
-    await this.prisma.$transaction(async (tx) => {
-      // Ensure cart row exists, then acquire row-level FOR UPDATE lock so
-      // concurrent mutations for the same user serialize cleanly and
-      // can never create a mixed-restaurant cart.
-      await tx.cart.upsert({
-        where: { userId },
-        create: { userId, restaurantId: null, version: 1 },
-        update: {},
-      });
-      await tx.$queryRaw`SELECT "id" FROM "carts" WHERE "user_id" = ${userId} FOR UPDATE`;
+    // Pre-fetch read-only profile & dish metadata IN PARALLEL outside the row lock.
+    // Cuts 3-4 serial DB round trips across regions while keeping FOR UPDATE lock,
+    // diet/allergen guardrails, version increments, and confirmation invalidation intact.
+    const [profile, dish] = isRemoval
+      ? [null, null]
+      : await Promise.all([
+          this.prisma.userProfile.findUnique({
+            where: { userId },
+            include: { defaultAddress: true },
+          }),
+          this.prisma.dish.findUnique({
+            where: { id: input.dishId },
+            include: { restaurant: true, allergens: true },
+          }),
+        ]);
 
-      const cart = await tx.cart.findUniqueOrThrow({
-        where: { userId },
-        include: { items: true },
-      });
-
-      // Handle explicit removal or set-to-zero cleanly (no dish availability block on removal!)
-      if (input.action === "remove" || (input.action === "set" && input.quantity === 0)) {
-        const target = cart.items.find((i) => i.dishId === input.dishId);
-        if (!target) {
-          throw new NotFoundError(
-            "CART_ITEM_NOT_FOUND",
-            `Dish "${input.dishId}" is not in your cart.`
-          );
-        }
-        await tx.cartItem.delete({ where: { id: target.id } });
-        const remainingCount = cart.items.length - 1;
-        await tx.cart.update({
-          where: { id: cart.id },
-          data: {
-            restaurantId: remainingCount === 0 ? null : cart.restaurantId,
-            version: { increment: 1 },
-          },
-        });
-        await this.invalidateActiveConfirmations(tx, cart.id, now);
-        return;
-      }
-
-      const profile = await tx.userProfile.findUnique({
-        where: { userId },
-      });
+    if (!isRemoval) {
       if (!profile) {
         throw new NotFoundError("PROFILE_NOT_FOUND", "User profile not found.");
       }
-
-      const dish = await tx.dish.findUnique({
-        where: { id: input.dishId },
-        include: { restaurant: true, allergens: true },
-      });
       if (!dish) {
         throw new NotFoundError("DISH_NOT_FOUND", `Dish "${input.dishId}" not found.`);
       }
@@ -266,6 +240,48 @@ export class CartService {
           safety.reason ?? "Dish violates your dietary or allergen safety rules."
         );
       }
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      // Ensure cart row exists, then acquire row-level FOR UPDATE lock so
+      // concurrent mutations for the same user serialize cleanly and
+      // can never create a mixed-restaurant cart.
+      await tx.cart.upsert({
+        where: { userId },
+        create: { userId, restaurantId: null, version: 1 },
+        update: {},
+      });
+      await tx.$queryRaw`SELECT "id" FROM "carts" WHERE "user_id" = ${userId} FOR UPDATE`;
+
+      const cart = await tx.cart.findUniqueOrThrow({
+        where: { userId },
+        include: { items: true },
+      });
+
+      // Handle explicit removal or set-to-zero cleanly (no dish availability block on removal!)
+      if (isRemoval) {
+        const target = cart.items.find((i) => i.dishId === input.dishId);
+        if (!target) {
+          throw new NotFoundError(
+            "CART_ITEM_NOT_FOUND",
+            `Dish "${input.dishId}" is not in your cart.`
+          );
+        }
+        await tx.cartItem.delete({ where: { id: target.id } });
+        const remainingCount = cart.items.length - 1;
+        await tx.cart.update({
+          where: { id: cart.id },
+          data: {
+            restaurantId: remainingCount === 0 ? null : cart.restaurantId,
+            version: { increment: 1 },
+          },
+        });
+        await this.invalidateActiveConfirmations(tx, cart.id, now);
+        return;
+      }
+
+      // Narrowed non-null after !isRemoval guards above
+      const validDish = dish!;
 
       // Compute remaining items after optional atomic swap removal
       let remainingItems = cart.items;
@@ -284,19 +300,19 @@ export class CartService {
         remainingItems.length > 0 ? cart.restaurantId : null;
       if (
         activeRestaurantId &&
-        activeRestaurantId !== dish.restaurantId
+        activeRestaurantId !== validDish.restaurantId
       ) {
         throw new ConflictError(
           "CROSS_RESTAURANT_CART",
           "Your cart contains items from another restaurant. Clear your cart or replace the existing item before adding dishes from a different restaurant.",
           {
             currentRestaurantId: activeRestaurantId,
-            requestedRestaurantId: dish.restaurantId,
+            requestedRestaurantId: validDish.restaurantId,
           }
         );
       }
 
-      const existingItem = remainingItems.find((i) => i.dishId === dish.id);
+      const existingItem = remainingItems.find((i) => i.dishId === validDish.id);
       const nextQty =
         input.action === "set"
           ? input.quantity
@@ -334,14 +350,14 @@ export class CartService {
         });
       } else {
         await tx.cartItem.create({
-          data: { cartId: cart.id, dishId: dish.id, quantity: nextQty },
+          data: { cartId: cart.id, dishId: validDish.id, quantity: nextQty },
         });
       }
 
       await tx.cart.update({
         where: { id: cart.id },
         data: {
-          restaurantId: dish.restaurantId,
+          restaurantId: validDish.restaurantId,
           version: { increment: 1 },
         },
       });

@@ -2,6 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -21,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/primitives";
 import { LiveCartPanel } from "@/components/live-cart-panel";
 import { formatDietLabel, formatINR, formatSpiceDots } from "@/lib/utils";
+import { getCuisineImage, makeBlurDataUrl } from "@/lib/food-images";
 
 export default function RestaurantMenuPage({
   params,
@@ -90,6 +92,7 @@ export default function RestaurantMenuPage({
   }
 
   const { restaurant, dishes } = data;
+  const heroImg = getCuisineImage(restaurant.cuisine, restaurant.id);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
@@ -101,65 +104,93 @@ export default function RestaurantMenuPage({
         All Restaurants
       </Link>
 
-      {/* Header card */}
-      <div className="mt-4 rounded-3xl border border-surface-border bg-white p-6 shadow-soft">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+      {/* Header card with cuisine hero banner */}
+      <div className="mt-4 overflow-hidden rounded-3xl border border-surface-border bg-white shadow-soft">
+        <div
+          className="relative h-48 w-full sm:h-56"
+          style={{ backgroundColor: heroImg.blurColor }}
+        >
+          <Image
+            src={heroImg.src}
+            alt={heroImg.alt}
+            fill
+            priority
+            sizes="(max-width: 1280px) 100vw, 1280px"
+            placeholder="blur"
+            blurDataURL={makeBlurDataUrl(heroImg.blurColor)}
+            className={`object-cover ${
+              restaurant.availableNow ? "" : "grayscale-[65%] brightness-75"
+            }`}
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
+          <div className="absolute bottom-4 left-6 right-6 flex flex-wrap items-end justify-between gap-3 text-white">
+            <div>
+              <span className="inline-flex items-center rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-ink backdrop-blur-sm">
+                {restaurant.cuisine}
+              </span>
+              <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
                 {restaurant.name}
               </h1>
-              {restaurant.availableNow ? (
-                <Badge variant="safe">Open Now</Badge>
-              ) : (
-                <Badge variant="danger">Closed</Badge>
-              )}
             </div>
-            <p className="mt-1 text-sm text-ink-secondary">
-              {restaurant.cuisine} • {"₹".repeat(restaurant.priceBand)} •{" "}
-              {restaurant.openHours} IST
-            </p>
-            {restaurant.safeDescription && (
-              <p className="mt-2 max-w-2xl text-sm text-ink-muted">
-                {restaurant.safeDescription}
-              </p>
-            )}
-            <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-ink-secondary">
-              <span className="flex items-center gap-1 font-semibold text-ink">
+            <div className="flex items-center gap-2">
+              {restaurant.availableNow ? (
+                <Badge variant="safe" className="shadow-sm">Open Now</Badge>
+              ) : (
+                <Badge variant="danger" className="shadow-sm">Closed</Badge>
+              )}
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-bold text-ink shadow-sm">
                 <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                 {restaurant.rating.toFixed(1)}
               </span>
-              <span className="flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5" />
-                {restaurant.city} • {restaurant.distanceKm} km
-              </span>
-              <span className="flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5 text-brand-600" />
-                Travel ~{restaurant.travelMinutes} min
-              </span>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setSafeOnly((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              safeOnly
-                ? "border-safe-600 bg-safe-50 text-safe-700"
-                : "border-surface-border bg-white text-ink-secondary hover:bg-surface-muted"
-            }`}
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {safeOnly ? "Showing safe dishes only" : "Filter safe dishes"}
-          </button>
         </div>
 
-        {!restaurant.availableNow && (
-          <div className="mt-4 flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            This restaurant is currently closed and cannot accept orders.
+        <div className="p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-sm text-ink-secondary">
+                {restaurant.cuisine} • {"₹".repeat(restaurant.priceBand)} •{" "}
+                {restaurant.openHours} IST
+              </p>
+              {restaurant.safeDescription && (
+                <p className="mt-2 max-w-2xl text-sm text-ink-muted">
+                  {restaurant.safeDescription}
+                </p>
+              )}
+              <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-ink-secondary">
+                <span className="flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5" />
+                  {restaurant.city} • {restaurant.distanceKm} km
+                </span>
+                <span className="flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5 text-brand-600" />
+                  Travel ~{restaurant.travelMinutes} min
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSafeOnly((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                safeOnly
+                  ? "border-safe-600 bg-safe-50 text-safe-700"
+                  : "border-surface-border bg-white text-ink-secondary hover:bg-surface-muted"
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {safeOnly ? "Showing safe dishes only" : "Filter safe dishes"}
+            </button>
           </div>
-        )}
+
+          {!restaurant.availableNow && (
+            <div className="mt-4 flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              This restaurant is currently closed and cannot accept orders.
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Menu + Live Cart */}

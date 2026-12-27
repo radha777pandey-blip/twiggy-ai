@@ -489,18 +489,23 @@ function GenieWorkspace() {
                     </div>
                   )}
 
-                <div
-                  className={cn(
-                    "max-w-[92%] break-words whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm",
-                    m.role === "user"
-                      ? "rounded-tr-md bg-ink text-white"
-                      : "rounded-tl-md border border-surface-border bg-white text-ink"
-                  )}
-                >
-                  {m.role === "assistant"
-                    ? renderSafeInlineMarkdown(m.content)
-                    : m.content}
-                </div>
+                {m.role === "assistant" ? (
+                  <div className="flex w-full max-w-[94%] items-start gap-2.5">
+                    <div
+                      aria-hidden="true"
+                      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white shadow-sm"
+                    >
+                      <Sparkles className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 flex-1 break-words whitespace-pre-wrap rounded-2xl rounded-tl-md border border-surface-border bg-white px-4 py-3 text-sm leading-relaxed text-ink shadow-sm">
+                      {renderSafeInlineMarkdown(m.content)}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="max-w-[92%] break-words whitespace-pre-wrap rounded-2xl rounded-tr-md bg-ink px-4 py-3 text-sm leading-relaxed text-white shadow-sm">
+                    {m.content}
+                  </div>
+                )}
               </motion.div>
             ))}
 
@@ -518,20 +523,28 @@ function GenieWorkspace() {
                   </div>
                 )}
 
-                <div className="max-w-[92%] break-words whitespace-pre-wrap rounded-2xl rounded-tl-md border border-surface-border bg-white px-4 py-3 text-sm leading-relaxed text-ink shadow-sm">
-                  {streamText ? (
-                    renderSafeInlineMarkdown(streamText)
-                  ) : (
-                    <span className="inline-flex items-center gap-2 text-ink-muted">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-600" />
-                      <span>{streamStatus}</span>
-                      {elapsedSec >= 0.5 && (
-                        <span className="font-mono text-[11px] text-ink-muted/70">
-                          {elapsedSec.toFixed(1)}s
-                        </span>
-                      )}
-                    </span>
-                  )}
+                <div className="flex w-full max-w-[94%] items-start gap-2.5">
+                  <div
+                    aria-hidden="true"
+                    className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 text-white shadow-sm"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1 break-words whitespace-pre-wrap rounded-2xl rounded-tl-md border border-surface-border bg-white px-4 py-3 text-sm leading-relaxed text-ink shadow-sm">
+                    {streamText ? (
+                      renderSafeInlineMarkdown(streamText)
+                    ) : (
+                      <span className="inline-flex items-center gap-2 text-ink-muted">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-600" />
+                        <span>{streamStatus}</span>
+                        {elapsedSec >= 0.5 && (
+                          <span className="font-mono text-[11px] text-ink-muted/70">
+                            {elapsedSec.toFixed(1)}s
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             )}

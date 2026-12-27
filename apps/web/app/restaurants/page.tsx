@@ -5,9 +5,6 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   Search,
-  Star,
-  Clock,
-  MapPin,
   Sparkles,
   AlertCircle,
   SlidersHorizontal,
@@ -15,9 +12,8 @@ import {
 import { api } from "@/lib/api";
 import { useAuth } from "@/components/providers";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input, Skeleton } from "@/components/ui/primitives";
-import { cuisineEmoji, formatINR } from "@/lib/utils";
+import { RestaurantCard } from "@/components/restaurant-card";
 
 const CITIES = ["", "Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"];
 const CUISINES = [
@@ -205,9 +201,19 @@ export default function RestaurantsPage() {
 
       {/* Results */}
       {isLoading ? (
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-56 w-full rounded-2xl" />
+            <div
+              key={i}
+              className="overflow-hidden rounded-2xl border border-surface-border bg-white shadow-soft"
+            >
+              <Skeleton className="aspect-[16/10] w-full rounded-none" />
+              <div className="space-y-2.5 p-4">
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="h-3.5 w-1/3" />
+                <Skeleton className="mt-4 h-3.5 w-full" />
+              </div>
+            </div>
           ))}
         </div>
       ) : error ? (
@@ -229,67 +235,21 @@ export default function RestaurantsPage() {
           </p>
         </div>
       ) : (
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {data.restaurants.map((r) => (
-            <Link
-              key={r.id}
-              href={`/restaurants/${r.id}`}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-surface-border bg-white shadow-soft transition-all hover:-translate-y-0.5 hover:shadow-card"
-            >
-              <div
-                className={`relative flex h-28 items-end justify-between p-4 ${
-                  r.availableNow
-                    ? "bg-gradient-to-br from-brand-50 via-amber-50 to-orange-100"
-                    : "bg-gradient-to-br from-zinc-200 to-zinc-100"
-                }`}
-              >
-                <span className="font-mono text-xs font-bold tracking-widest text-brand-700/80">
-                  {cuisineEmoji(r.cuisine)}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {!r.availableNow && (
-                    <Badge variant="danger">Closed</Badge>
-                  )}
-                  <Badge variant={r.rating >= 4.2 ? "safe" : "dark"}>
-                    <Star className="h-3 w-3 fill-current" />
-                    {r.rating.toFixed(1)}
-                  </Badge>
-                </div>
-              </div>
-
-              <div className="flex flex-1 flex-col p-4">
-                <h2 className="text-base font-bold text-ink group-hover:text-brand-600">
-                  {r.name}
-                </h2>
-                <p className="mt-0.5 text-xs text-ink-secondary">
-                  {r.cuisine} • {"₹".repeat(r.priceBand)}
-                </p>
-
-                <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-ink-muted">
-                  <span className="flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {r.city} ({r.distanceKm} km)
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-brand-600" />
-                    ~{r.estimatedEtaMinutes} min
-                  </span>
-                </div>
-
-                <div className="mt-auto flex items-center justify-between border-t border-surface-border pt-3 mt-4 text-xs">
-                  <span className="text-ink-muted">{r.openHours} IST</span>
-                  {r.minDishPrice != null ? (
-                    <span className="font-semibold text-ink">
-                      From {formatINR(r.minDishPrice)}
-                    </span>
-                  ) : (
-                    <span className="text-ink-muted">View menu</span>
-                  )}
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <>
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {data.restaurants.map((r, index) => (
+              <RestaurantCard
+                key={r.id}
+                restaurant={r}
+                index={index}
+                priority={index < 3}
+              />
+            ))}
+          </div>
+          <p className="mt-6 text-center text-[11px] text-ink-muted">
+            Cuisine photographs are illustrative category visuals (original editorial renders &amp; CC-licensed photography) — ratings, prices, availability, and ETAs come directly from the TWIGGY AI dataset &amp; live backend.
+          </p>
+        </>
       )}
     </div>
   );

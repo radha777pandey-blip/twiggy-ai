@@ -48,10 +48,10 @@ ENV PORT=3000
 
 # Reuse the official node:22-slim built-in non-root user/group `node` (UID 1000, GID 1000)
 # instead of running groupadd/useradd with hardcoded --system UID/GID 1001.
-# Copy traced standalone server + static chunks
-# (apps/web currently has no public/ directory, so no COPY for public/ is included)
+# Copy traced standalone server + static chunks + public cuisine assets
 COPY --from=builder --chown=node:node /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=node:node /app/apps/web/public ./apps/web/public
 
 USER node
 
