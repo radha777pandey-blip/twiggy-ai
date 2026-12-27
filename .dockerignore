@@ -1,0 +1,16 @@
+node_modules
+.next
+dist
+.git
+.env
+.env.*
+!.env.example
+*.zip
+*.log
+coverage
+playwright-report
+test-results
+tests
+scripts/evals/results*.json
+apps/web/.next
+apps/web/out

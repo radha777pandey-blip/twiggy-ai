@@ -1,0 +1,36 @@
+{
+  "name": "twiggy-ai",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "TWIGGY AI — Production-grade AI-powered food delivery platform with GENIE assistant and remote MCP server",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "npm --workspace=@twiggy/database run generate",
+    "db:validate": "npm --workspace=@twiggy/database run validate",
+    "db:migrate": "npm --workspace=@twiggy/database run migrate:dev",
+    "db:deploy": "npm --workspace=@twiggy/database run migrate:deploy",
+    "db:seed": "tsx scripts/seed/index.ts",
+    "db:verify": "tsx scripts/seed/verify.ts",
+    "evals": "tsx scripts/evals/run.ts",
+    "dev:api": "npm --workspace=@twiggy/api run dev",
+    "dev:web": "npm --workspace=@twiggy/web run dev"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

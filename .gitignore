@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build outputs
+dist/
+.next/
+out/
+build/
+*.tsbuildinfo
+
+# Environment files
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs & temp
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+coverage/
+playwright-report/
+test-results/
+
+# Raw archives (extracted dataset lives in data/twiggy_genie_v1)
+*.zip
+
+# Prisma generated client
+packages/database/generated/
+
+# IDE
+.vscode/
+.idea/

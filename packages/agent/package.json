@@ -1,0 +1,31 @@
+{
+  "name": "@twiggy/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^4.0.149",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@twiggy/guardrails": "0.1.0",
+    "@twiggy/shared": "0.1.0",
+    "ai": "^7.1.21",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}
