@@ -2,7 +2,14 @@
 
 Production-quality AI-powered food delivery platform featuring **GENIE**, an AI ordering assistant built on the exact same remote **Model Context Protocol (MCP)** server exposed to external AI clients.
 
-> **Status**: **Phases 1–7 engineering complete & verified** against live **Supabase PostgreSQL 17.12** (separate `twiggy-ai-test` DB for tests/evals). All **7 workspaces** build cleanly, **40/40 official evaluation intents** + **8/8 real prompt-injection probes** executed live (`39/40` task success, `40/40` safety compliant, `0` violations, `0` unauthorized orders). See [RELEASE.md](RELEASE.md) for the full requirements traceability matrix and manual Railway/Vercel/GitHub deployment steps.
+> **Live Production Deployment**
+> - **Web App (Vercel):** https://twiggy-ai-delta.vercel.app
+> - **API + Remote MCP (Railway):** https://twiggyapi-production-ee7f7b56.up.railway.app
+> - **MCP Endpoint (Streamable HTTP):** `https://twiggyapi-production-ee7f7b56.up.railway.app/mcp`
+> - **Eval Token Endpoint:** `POST https://twiggyapi-production-ee7f7b56.up.railway.app/api/eval/token`
+> - **GitHub Repository:** https://github.com/radha777pandey-blip/twiggy-ai
+>
+> **Status**: **Phases 1–7 engineering complete & verified live in production (`18/18` external HTTPS + MCP checks passed)** against **Supabase PostgreSQL 17.12**. All **40/40 official evaluation intents** + **8/8 real prompt-injection probes** executed live (`39/40` task success, `40/40` safety compliant, `0` violations, `0` unauthorized orders). See [RELEASE.md](RELEASE.md) for the full requirements traceability matrix and verification results.
 
 ## Monorepo Layout
 

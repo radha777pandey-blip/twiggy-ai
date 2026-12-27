@@ -1,6 +1,10 @@
 # TWIGGY AI — Production Release & Traceability Report (Phase 7)
 
-> **Release honesty statement**: No public Railway / Vercel / GitHub URLs are claimed because this local workspace is not initialized as a Git repo and no `railway`, `vercel`, or `gh` CLI credentials are present. All local engineering, builds, database verification, live 40-intent Gemini evaluations, all 8 real prompt-injection probes, SSE recovery tests, and deployment configurations are complete and verified below.
+> **Live URLs (Verified 2026-12-27)**
+> - **Frontend (Vercel):** https://twiggy-ai-delta.vercel.app (`HTTP 200`)
+> - **API (Railway):** https://twiggyapi-production-ee7f7b56.up.railway.app (`/health` `200`, `/ready` `200`, `database: connected`)
+> - **Remote MCP Endpoint:** `https://twiggyapi-production-ee7f7b56.up.railway.app/mcp` (`18/18` live HTTPS & MCP checks passed)
+> - **GitHub Repository:** https://github.com/radha777pandey-blip/twiggy-ai
 
 ---
 
@@ -18,10 +22,10 @@
 | Live SSE order tracking (`GET /api/orders/:id/stream`) + `Last-Event-ID` recovery + polling fallback | **PASS** | `401`/`403`, `snapshot`, `[ACCEPTED → DELIVERED]`, auto-close, `listenerCount === 0`, replay |
 | Full 40 official evaluation intents + all 8 prompt-injection probes | **PASS** | `39/40` (`97.5%`) task success, `40/40` (`100%`) safety compliance, `8/8` injection probes `PASS`, `0` violations, `0` unauthorized orders |
 | Secret hygiene scan | **PASS** | `0` real secrets in source (1 synthetic `AIzaSySecretKeyLeakAttempt...` redaction fixture in `phase3c-security-audit.test.ts`) |
-| GitHub public repository & creation-date check | **BLOCKED** | Directory is not yet a `.git` repo and `gh` CLI is not installed |
-| Railway API + `/mcp` public deployment | **BLOCKED** | Requires Railway account authorization & `railway` CLI / GitHub connect (`Dockerfile` + `railway.json` ready) |
-| Vercel frontend public deployment | **BLOCKED** | Requires Vercel account authorization & `vercel` CLI / GitHub connect (`apps/web/vercel.json` ready) |
-| External HTTPS MCP verification against deployed public URL | **BLOCKED** | Depends on Railway public HTTPS URL being live |
+| GitHub public repository & creation-date check | **PASS** | https://github.com/radha777pandey-blip/twiggy-ai (`main` branch synced) |
+| Railway API + `/mcp` public deployment | **PASS** | https://twiggyapi-production-ee7f7b56.up.railway.app (`/health` `200`, `/ready` `200`) |
+| Vercel frontend public deployment | **PASS** | https://twiggy-ai-delta.vercel.app (`HTTP 200`, CORS verified `204`) |
+| External HTTPS MCP verification against deployed public URL | **PASS** | `18/18` live checks passed via `@modelcontextprotocol/sdk` (`listTools`, order flow, replay reject, cross-user deny, cleanup cancel) |
 
 ---
 
